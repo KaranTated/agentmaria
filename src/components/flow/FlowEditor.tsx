@@ -68,24 +68,22 @@ const FlowInner = () => {
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
-  const onDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
+  const onNodeDragStop = useCallback(
+    (event: React.MouseEvent, node: any) => {
+      const dustbin = document.getElementById('dustbin-zone');
+      if (!dustbin) return;
 
-      // Check if we dropped on the dustbin
-      const target = event.target as HTMLElement;
-      const isDustbin = target.closest('#dustbin-zone');
-      
-      const nodeData = event.dataTransfer.getData('application/reactflow-node');
-      
-      if (isDustbin && nodeData) {
-        const { id } = JSON.parse(nodeData);
-        deleteNode(id);
-        return;
+      const rect = dustbin.getBoundingClientRect();
+      const isOverDustbin = (
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom
+      );
+
+      if (isOverDustbin) {
+        deleteNode(node.id);
       }
-
-      // Handle sidebar drop (if any still exist) or handle drop from node menu if we want.
-      // For now, let's just handle the delete zone.
     },
     [deleteNode]
   );
@@ -183,14 +181,15 @@ const FlowInner = () => {
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           nodeTypes={nodeTypes}
+          onNodeDragStop={onNodeDragStop}
           onDragOver={onDragOver}
-          onDrop={onDrop}
           fitView
           className="bg-bg-primary"
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#27272a" />
           <Controls />
           <MiniMap 
+            position="bottom-left"
             style={{ backgroundColor: '#18181b', borderRadius: '12px', border: '1px solid #27272a' }} 
             maskColor="rgba(0, 0, 0, 0.3)"
             nodeStrokeWidth={3}
