@@ -175,30 +175,59 @@ export const useStore = create<AppState>()(
         if (!sourceNode) return;
 
         const newNodeId = crypto.randomUUID();
+        const newNodeX = sourceNode.position.x + 300;
+        const newNodeY = sourceNode.position.y;
+        
         const newNode = {
           id: newNodeId,
           type,
           position: { 
-            x: sourceNode.position.x + 300, 
-            y: sourceNode.position.y 
+            x: newNodeX, 
+            y: newNodeY 
           },
           data: { status: 'idle', result: '' },
         };
 
-        const newEdge = {
+        // 1. Identify all existing edges from this source
+        const existingEdgesFromSource = project.edges.filter(e => e.source === sourceNodeId);
+
+        // 2. Prepare new nodes array with shifting
+        // We shift every node that is currently at or to the right of our new position
+        const newNodes = project.nodes.map(node => {
+          if (node.position.x >= newNodeX) {
+            return {
+              ...node,
+              position: { ...node.position, x: node.position.x + 300 }
+            };
+          }
+          return node;
+        });
+        newNodes.push(newNode);
+
+        // 3. Prepare new edges array
+        // Remove ALL existing outgoing edges from source to enforce linear chain
+        let newEdges = project.edges.filter(e => e.source !== sourceNodeId);
+
+        // Add edge: Source -> New Node
+        newEdges.push({
           id: `e-${sourceNodeId}-${newNodeId}`,
           source: sourceNodeId,
           target: newNodeId,
-        };
+        });
+
+        // If there were existing connections, point them FROM the new node instead
+        existingEdgesFromSource.forEach((edge) => {
+          newEdges.push({
+            id: `e-${newNodeId}-${edge.target}`,
+            source: newNodeId,
+            target: edge.target,
+          });
+        });
 
         set({
           projects: projects.map((p) =>
             p.id === activeProjectId
-              ? { 
-                  ...p, 
-                  nodes: [...p.nodes, newNode],
-                  edges: [...p.edges, newEdge]
-                }
+              ? { ...p, nodes: newNodes, edges: newEdges }
               : p
           ),
         });

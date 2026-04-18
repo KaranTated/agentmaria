@@ -54,7 +54,7 @@ export const BaseNode: React.FC<BaseNodeProps> = ({
       draggable
       onDragStart={onDragStart}
       className={cn(
-      "group relative flex items-center gap-3 bg-bg-secondary border border-border rounded-full px-4 py-2 hover:border-brand/50 transition-all duration-300 shadow-lg",
+      "group relative flex items-center gap-3 bg-bg-secondary border border-border rounded-full px-3 py-1.5 hover:border-brand/50 transition-all duration-300 shadow-lg",
       selected && "ring-2 ring-brand border-brand/50 scale-105 z-50",
       status === 'processing' && "animate-pulse border-brand",
       status === 'done' && "border-emerald-500/50",
@@ -69,12 +69,12 @@ export const BaseNode: React.FC<BaseNodeProps> = ({
 
       {/* Main Content (Pill Style) */}
       <div className={cn(
-        "p-1.5 rounded-full",
+        "p-1 rounded-full",
         status === 'done' ? "bg-emerald-500/10 text-emerald-500" : "bg-brand/10 text-brand"
       )}>
-        <Icon size={16} />
+        <Icon size={14} />
       </div>
-      <span className="text-sm font-bold tracking-tight text-text-primary whitespace-nowrap pr-2">
+      <span className="text-xs font-bold tracking-tight text-text-primary whitespace-nowrap pr-2">
         {title}
       </span>
 
