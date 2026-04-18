@@ -1,0 +1,153 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { 
+  type Connection, 
+  type Edge, 
+  type EdgeChange, 
+  type Node, 
+  type NodeChange, 
+  addEdge, 
+  applyNodeChanges,
+  applyEdgeChanges,
+} from '@xyflow/react';
+
+export interface Project {
+  id: string;
+  name: string;
+  brief: string;
+  nodes: Node[];
+  edges: Edge[];
+  createdAt: number;
+}
+
+interface AppState {
+  projects: Project[];
+  activeProjectId: string | null;
+  
+  // Actions
+  addProject: (name: string, brief: string) => void;
+  deleteProject: (id: string) => void;
+  setActiveProject: (id: string | null) => void;
+  
+  // Flow Actions for current active project
+  onNodesChange: (changes: NodeChange[]) => void;
+  onEdgesChange: (changes: EdgeChange[]) => void;
+  onConnect: (connection: Connection) => void;
+  addNode: (type: string, position: { x: number; y: number }) => void;
+  updateNodeData: (nodeId: string, data: any) => void;
+}
+
+export const useStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      projects: [],
+      activeProjectId: null,
+
+      addProject: (name, brief) => {
+        const newProject: Project = {
+          id: crypto.randomUUID(),
+          name,
+          brief,
+          nodes: [],
+          edges: [],
+          createdAt: Date.now(),
+        };
+        set((state) => ({
+          projects: [...state.projects, newProject],
+          activeProjectId: newProject.id,
+        }));
+      },
+
+      deleteProject: (id) => {
+        set((state) => ({
+          projects: state.projects.filter((p) => p.id !== id),
+          activeProjectId: state.activeProjectId === id ? null : state.activeProjectId,
+        }));
+      },
+
+      setActiveProject: (id) => {
+        set({ activeProjectId: id });
+      },
+
+      onNodesChange: (changes) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? { ...p, nodes: applyNodeChanges(changes, p.nodes) }
+              : p
+          ),
+        });
+      },
+
+      onEdgesChange: (changes) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? { ...p, edges: applyEdgeChanges(changes, p.edges) }
+              : p
+          ),
+        });
+      },
+
+      onConnect: (connection) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? { ...p, edges: addEdge(connection, p.edges) }
+              : p
+          ),
+        });
+      },
+
+      addNode: (type, position) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        const newNode: Node = {
+          id: crypto.randomUUID(),
+          type,
+          position,
+          data: { label: type, status: 'idle', result: '' },
+        };
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? { ...p, nodes: [...p.nodes, newNode] }
+              : p
+          ),
+        });
+      },
+
+      updateNodeData: (nodeId, data) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? {
+                  ...p,
+                  nodes: p.nodes.map((n) =>
+                    n.id === nodeId ? { ...n, data: { ...n.data, ...data } } : n
+                  ),
+                }
+              : p
+          ),
+        });
+      },
+    }),
+    {
+      name: 'pm-dashboard-storage',
+    }
+  )
+);
