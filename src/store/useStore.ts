@@ -35,6 +35,7 @@ interface AppState {
   onEdgesChange: (changes: EdgeChange[]) => void;
   onConnect: (connection: Connection) => void;
   addNode: (type: string, position: { x: number; y: number }) => void;
+  addNodeAndConnect: (type: string, sourceNodeId: string) => void;
   updateNodeData: (nodeId: string, data: any) => void;
 }
 
@@ -45,17 +46,27 @@ export const useStore = create<AppState>()(
       activeProjectId: null,
 
       addProject: (name, brief) => {
+        const id = crypto.randomUUID();
+        const initialNodeId = crypto.randomUUID();
+        
         const newProject: Project = {
-          id: crypto.randomUUID(),
+          id,
           name,
           brief,
-          nodes: [],
+          nodes: [
+            {
+              id: initialNodeId,
+              type: 'orchestrator',
+              position: { x: 100, y: 100 },
+              data: { status: 'idle', result: '' },
+            }
+          ],
           edges: [],
           createdAt: Date.now(),
         };
         set((state) => ({
           projects: [...state.projects, newProject],
-          activeProjectId: newProject.id,
+          activeProjectId: id,
         }));
       },
 
@@ -130,17 +141,57 @@ export const useStore = create<AppState>()(
         const { activeProjectId, projects } = get();
         if (!activeProjectId) return;
 
-        const newNode: Node = {
+        const newNode = {
           id: crypto.randomUUID(),
           type,
           position,
-          data: { label: type, status: 'idle', result: '' },
+          data: { status: 'idle', result: '' },
         };
 
         set({
           projects: projects.map((p) =>
             p.id === activeProjectId
               ? { ...p, nodes: [...p.nodes, newNode] }
+              : p
+          ),
+        });
+      },
+
+      addNodeAndConnect: (type, sourceNodeId) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        const project = projects.find(p => p.id === activeProjectId);
+        if (!project) return;
+
+        const sourceNode = project.nodes.find(n => n.id === sourceNodeId);
+        if (!sourceNode) return;
+
+        const newNodeId = crypto.randomUUID();
+        const newNode = {
+          id: newNodeId,
+          type,
+          position: { 
+            x: sourceNode.position.x + 300, 
+            y: sourceNode.position.y 
+          },
+          data: { status: 'idle', result: '' },
+        };
+
+        const newEdge = {
+          id: `e-${sourceNodeId}-${newNodeId}`,
+          source: sourceNodeId,
+          target: newNodeId,
+        };
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? { 
+                  ...p, 
+                  nodes: [...p.nodes, newNode],
+                  edges: [...p.edges, newEdge]
+                }
               : p
           ),
         });

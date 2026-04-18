@@ -37,17 +37,10 @@ export const BaseNode: React.FC<BaseNodeProps> = ({
   className 
 }) => {
   const [showMenu, setShowMenu] = useState(false);
-  const addNode = useStore((state) => state.addNode);
-  const onConnect = useStore((state) => state.onConnect);
+  const addNodeAndConnect = useStore((state) => state.addNodeAndConnect);
 
   const handleQuickAdd = (type: string) => {
-    // Basic logic: add node at offset and connect
-    const newNodeId = crypto.randomUUID();
-    // We need the current node's position to offset it. 
-    // For now, let's just trigger addNode and the store should handle connection if we pass IDs.
-    // However, the store's addNode doesn't take connection info yet.
-    // I'll update the store later. For now, just add the node.
-    addNode(type, { x: 300, y: 0 }); // Placeholder offset
+    addNodeAndConnect(type, id);
     setShowMenu(false);
   };
 
