@@ -28,6 +28,7 @@ interface AppState {
   addProject: (name: string, brief: string) => void;
   deleteProject: (id: string) => void;
   setActiveProject: (id: string | null) => void;
+  deleteNode: (nodeId: string) => void;
   
   // Flow Actions for current active project
   onNodesChange: (changes: NodeChange[]) => void;
@@ -67,6 +68,23 @@ export const useStore = create<AppState>()(
 
       setActiveProject: (id) => {
         set({ activeProjectId: id });
+      },
+
+      deleteNode: (nodeId) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? {
+                  ...p,
+                  nodes: p.nodes.filter((n) => n.id !== nodeId),
+                  edges: p.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
+                }
+              : p
+          ),
+        });
       },
 
       onNodesChange: (changes) => {

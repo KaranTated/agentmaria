@@ -22,6 +22,12 @@ import { DeveloperNode } from '../nodes/DeveloperNode';
 import { TesterNode } from '../nodes/TesterNode';
 import { TechnicalWriterNode } from '../nodes/TechnicalWriterNode';
 
+import { 
+  Plus, 
+  Trash2, 
+  LayoutGrid 
+} from 'lucide-react';
+
 const nodeTypes = {
   planner: PlannerNode,
   researcher: ResearcherNode,
@@ -44,8 +50,11 @@ const FlowInner = () => {
   const onConnect = useStore((state) => state.onConnect);
   const updateNodeData = useStore((state) => state.updateNodeData);
   const addNode = useStore((state) => state.addNode);
+  const deleteNode = useStore((state) => state.deleteNode);
 
   const [isSimulating, setIsSimulating] = useState(false);
+  const [showAddMenu, setShowAddMenu] = useState(false);
+  
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow();
 
@@ -58,20 +67,22 @@ const FlowInner = () => {
     (event: React.DragEvent) => {
       event.preventDefault();
 
-      const type = event.dataTransfer.getData('application/reactflow');
-
-      if (typeof type === 'undefined' || !type) {
+      // Check if we dropped on the dustbin
+      const target = event.target as HTMLElement;
+      const isDustbin = target.closest('#dustbin-zone');
+      
+      const nodeData = event.dataTransfer.getData('application/reactflow-node');
+      
+      if (isDustbin && nodeData) {
+        const { id } = JSON.parse(nodeData);
+        deleteNode(id);
         return;
       }
 
-      const position = screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      addNode(type, position);
+      // Handle sidebar drop (if any still exist) or handle drop from node menu if we want.
+      // For now, let's just handle the delete zone.
     },
-    [screenToFlowPosition, addNode]
+    [deleteNode]
   );
 
   // Topological sort implementation for simulation
@@ -89,9 +100,7 @@ const FlowInner = () => {
     for (const node of sortedNodes) {
       updateNodeData(node.id, { status: 'processing' });
       await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      const mockResult = `Completed ${node.type} analysis for ${activeProject.name}`;
-      updateNodeData(node.id, { status: 'done', result: mockResult });
+      updateNodeData(node.id, { status: 'done', result: 'Completed' });
     }
 
     setIsSimulating(false);
@@ -101,17 +110,65 @@ const FlowInner = () => {
 
   return (
     <div className="flex w-full h-screen bg-bg-primary overflow-hidden">
-      <FlowSidebar />
-      
       <div className="flex-grow relative h-full" ref={reactFlowWrapper}>
         <FlowToolbar onSimulate={runSimulation} isSimulating={isSimulating} />
         
+        {/* Floating Header Info */}
         <div className="absolute top-6 left-6 z-[50] flex flex-col gap-1 pointer-events-none">
-          <h2 className="text-xl font-bold tracking-tight text-white">{activeProject.name}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            <LayoutGrid size={20} className="text-brand" />
+            {activeProject.name}
+          </h2>
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-medium text-text-secondary uppercase tracking-widest">Live Editor</span>
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Live Editor</span>
           </div>
+        </div>
+
+        {/* Floating Add Node Button */}
+        <div className="absolute top-6 right-6 z-[60]">
+          <button 
+            onClick={() => setShowAddMenu(!showAddMenu)}
+            className="w-12 h-12 bg-brand hover:bg-brand-hover text-white rounded-2xl shadow-2xl flex items-center justify-center transition-all active:scale-95 group"
+          >
+            <Plus size={24} className={cn("transition-transform duration-300", showAddMenu && "rotate-45")} />
+          </button>
+
+          {showAddMenu && (
+            <div className="absolute top-14 right-0 w-48 bg-bg-secondary border border-border rounded-xl shadow-2xl p-2 animate-in fade-in slide-in-from-top-2 duration-300">
+              <p className="text-[10px] uppercase tracking-widest font-bold text-text-tertiary p-2">New Node</p>
+              {[
+                { type: 'planner', name: 'Planner' },
+                { type: 'researcher', name: 'Researcher' },
+                { type: 'designer', name: 'Designer' },
+                { type: 'developer', name: 'Developer' },
+                { type: 'tester', name: 'Tester' },
+                { type: 'writer', name: 'Writer' },
+              ].map((node) => (
+                <button
+                  key={node.type}
+                  onClick={() => {
+                    addNode(node.type, { x: 100, y: 100 });
+                    setShowAddMenu(false);
+                  }}
+                  className="w-full flex items-center gap-3 p-2 hover:bg-bg-tertiary rounded-lg text-xs font-semibold text-text-secondary hover:text-text-primary transition-all"
+                >
+                  {node.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Dustbin Zone */}
+        <div 
+          id="dustbin-zone"
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          className="absolute bottom-10 right-10 z-[50] w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-full flex items-center justify-center text-red-500 hover:bg-red-500/20 hover:scale-110 transition-all shadow-2xl backdrop-blur-md"
+          title="Drag node here to delete"
+        >
+          <Trash2 size={24} />
         </div>
 
         <ReactFlow
@@ -121,8 +178,8 @@ const FlowInner = () => {
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           nodeTypes={nodeTypes}
-          onDrop={onDrop}
           onDragOver={onDragOver}
+          onDrop={onDrop}
           fitView
           className="bg-bg-primary"
         >
@@ -132,10 +189,7 @@ const FlowInner = () => {
             style={{ backgroundColor: '#18181b', borderRadius: '12px', border: '1px solid #27272a' }} 
             maskColor="rgba(0, 0, 0, 0.3)"
             nodeStrokeWidth={3}
-            nodeColor={(n) => {
-              if (n.type === 'planner') return '#10b981';
-              return '#3b82f6';
-            }}
+            nodeColor="#3b82f6"
           />
         </ReactFlow>
       </div>
