@@ -28,6 +28,7 @@ import { TesterNode } from '../nodes/TesterNode';
 import { TechnicalWriterNode } from '../nodes/TechnicalWriterNode';
 import { OrchestratorNode } from '../nodes/OrchestratorNode';
 import { DevPlanView } from './DevPlanView';
+import OrchestratorDashboard from '../../OrchestratorDashboard';
 
 import { 
   Plus, 
@@ -36,7 +37,8 @@ import {
   Play,
   ArrowLeft,
   FileText,
-  Activity
+  Activity,
+  MonitorPlay
 } from 'lucide-react';
 
 const nodeTypes = {
@@ -68,7 +70,7 @@ const FlowInner = () => {
 
   const [isSimulating, setIsSimulating] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<'workflow' | 'devplan'>('workflow');
+  const [activeTab, setActiveTab] = useState<'workflow' | 'devplan' | 'warroom'>('workflow');
   
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow();
@@ -106,25 +108,8 @@ const FlowInner = () => {
     [setSelectedNodeId]
   );
 
-  // Topological sort implementation for simulation
-  const runSimulation = async () => {
-    if (!activeProject || activeProject.nodes.length === 0) return;
-    
-    setIsSimulating(true);
-
-    activeProject.nodes.forEach(node => {
-      updateNodeData(node.id, { status: 'idle', result: '' });
-    });
-
-    const sortedNodes = [...activeProject.nodes].sort((a, b) => a.position.x - b.position.x);
-
-    for (const node of sortedNodes) {
-      updateNodeData(node.id, { status: 'processing' });
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      updateNodeData(node.id, { status: 'done', result: 'Completed' });
-    }
-
-    setIsSimulating(false);
+  const runSimulation = () => {
+    setActiveTab('warroom');
   };
 
   if (!activeProject) return null;
@@ -170,6 +155,16 @@ const FlowInner = () => {
           >
             <FileText size={14} />
             DevPlan
+          </button>
+          <button 
+            onClick={() => setActiveTab('warroom')}
+            className={cn(
+              "flex items-center gap-2 px-4 py-1.5 text-xs font-bold rounded-lg transition-all",
+              activeTab === 'warroom' ? "bg-white/10 text-white shadow-lg" : "text-zinc-500 hover:text-zinc-300"
+            )}
+          >
+            <MonitorPlay size={14} />
+            War Room
           </button>
         </div>
 
@@ -272,8 +267,12 @@ const FlowInner = () => {
               </button>
             </div>
           </>
-        ) : (
+        ) : activeTab === 'devplan' ? (
           <DevPlanView />
+        ) : (
+          <div className="w-full h-full overflow-y-auto bg-black">
+            <OrchestratorDashboard />
+          </div>
         )}
       </div>
     </div>
