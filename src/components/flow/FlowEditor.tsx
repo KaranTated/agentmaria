@@ -29,6 +29,8 @@ import { TechnicalWriterNode } from '../nodes/TechnicalWriterNode';
 import { OrchestratorNode } from '../nodes/OrchestratorNode';
 import { DevPlanView } from './DevPlanView';
 import OrchestratorDashboard from '../../OrchestratorDashboard';
+import { runResearcherAgent } from '../../agents/ResearcherAgent';
+import { runDesignerAgent } from '../../agents/DesignerAgent';
 
 import { 
   Plus, 
@@ -63,6 +65,7 @@ const FlowInner = () => {
   const onEdgesChange = useStore((state) => state.onEdgesChange);
   const onConnect = useStore((state) => state.onConnect);
   const updateNodeData = useStore((state) => state.updateNodeData);
+  const updateBlackboard = useStore((state) => state.updateBlackboard);
   const addNode = useStore((state) => state.addNode);
   const deleteNode = useStore((state) => state.deleteNode);
   const setSelectedNodeId = useStore((state) => state.setSelectedNodeId);
@@ -108,8 +111,74 @@ const FlowInner = () => {
     [setSelectedNodeId]
   );
 
-  const runSimulation = () => {
-    setActiveTab('warroom');
+  // Blackboard-aware simulation orchestrator
+  const runSimulation = async () => {
+    if (!activeProject || activeProject.nodes.length === 0) return;
+    
+    setIsSimulating(true);
+
+    // Reset status
+    activeProject.nodes.forEach(node => {
+      updateNodeData(node.id, { status: 'idle' });
+    });
+
+    const sortedNodes = [...activeProject.nodes].sort((a, b) => a.position.x - b.position.x);
+
+    for (const node of sortedNodes) {
+      updateNodeData(node.id, { status: 'processing' });
+      
+      try {
+        if (node.type === 'orchestrator') {
+          // Orchestrator just validates input and sets the "base" of the project
+          await new Promise(resolve => setTimeout(resolve, 800));
+          // Input is already in blackboard thanks to controlled component
+        } 
+        else if (node.type === 'researcher') {
+          const coreGoal = activeProject.blackboard.core_goal;
+          if (!coreGoal.description) throw new Error("Missing project description in Orchestrator.");
+          
+          const research = await runResearcherAgent(coreGoal);
+          updateBlackboard('research_data', research);
+        }
+        else if (node.type === 'designer') {
+          const coreGoal = activeProject.blackboard.core_goal;
+          const design = await runDesignerAgent(coreGoal.description);
+          updateBlackboard('ui_specs', design);
+        }
+        else if (node.type === 'developer') {
+          const coreGoal = activeProject.blackboard.core_goal;
+          const research = activeProject.blackboard.research_data;
+          
+          if (!research) {
+            // Loading state if prerequisite missing (Blackboard check)
+            updateNodeData(node.id, { status: 'idle' });
+            while (!activeProject.blackboard.research_data) {
+              await new Promise(r => setTimeout(r, 1000));
+            }
+            updateNodeData(node.id, { status: 'processing' });
+          }
+
+          // Step 2 & 3: Call API and update blackboard
+          // (Simulating Developer API call using goal + research)
+          await new Promise(r => setTimeout(r, 2000));
+          const mockCode = `// Generated from ${coreGoal.projectName}\n// Context: ${research.slice(0, 50)}...\nexport const App = () => { ... }`;
+          updateBlackboard('implementation_tasks', mockCode);
+        }
+        else {
+          // Fallback for other nodes
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+
+        updateNodeData(node.id, { status: 'done' });
+      } catch (err: any) {
+        console.error(`Error in ${node.type}:`, err);
+        updateNodeData(node.id, { status: 'error' });
+        setIsSimulating(false);
+        return;
+      }
+    }
+
+    setIsSimulating(false);
   };
 
   if (!activeProject) return null;

@@ -11,26 +11,36 @@ import {
   applyEdgeChanges,
 } from '@xyflow/react';
 
+export interface Blackboard {
+  core_goal: any;
+  research_data: string;
+  ui_specs: string;
+  implementation_tasks: string;
+  tech_docs: string;
+}
+
 export interface Project {
   id: string;
   name: string;
   brief: string;
   nodes: Node[];
   edges: Edge[];
+  blackboard: Blackboard;
   createdAt: number;
 }
 
 interface AppState {
   projects: Project[];
-   activeProjectId: string | null;
-   selectedNodeId: string | null;
-   
-   // Actions
-   addProject: (name: string, brief: string) => void;
-   deleteProject: (id: string) => void;
-   setActiveProject: (id: string | null) => void;
-   setSelectedNodeId: (id: string | null) => void;
-   deleteNode: (nodeId: string) => void;
+  activeProjectId: string | null;
+  selectedNodeId: string | null;
+  
+  // Actions
+  addProject: (name: string, brief: string) => void;
+  deleteProject: (id: string) => void;
+  setActiveProject: (id: string | null) => void;
+  setSelectedNodeId: (id: string | null) => void;
+  deleteNode: (nodeId: string) => void;
+  updateBlackboard: (slot: keyof Blackboard, data: any) => void;
   
   // Flow Actions for current active project
   onNodesChange: (changes: NodeChange[]) => void;
@@ -65,6 +75,13 @@ export const useStore = create<AppState>()(
             }
           ],
           edges: [],
+          blackboard: {
+            core_goal: { projectName: '', description: '', reference: '' },
+            research_data: '',
+            ui_specs: '',
+            implementation_tasks: '',
+            tech_docs: '',
+          },
           createdAt: Date.now(),
         };
         set((state) => ({
@@ -102,6 +119,25 @@ export const useStore = create<AppState>()(
               : p
           ),
           selectedNodeId: get().selectedNodeId === nodeId ? null : get().selectedNodeId,
+        });
+      },
+
+      updateBlackboard: (slot, data) => {
+        const { activeProjectId, projects } = get();
+        if (!activeProjectId) return;
+
+        set({
+          projects: projects.map((p) =>
+            p.id === activeProjectId
+              ? {
+                  ...p,
+                  blackboard: {
+                    ...p.blackboard,
+                    [slot]: data,
+                  },
+                }
+              : p
+          ),
         });
       },
 

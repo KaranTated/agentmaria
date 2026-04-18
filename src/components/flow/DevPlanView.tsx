@@ -33,16 +33,49 @@ const nodeIconMap: Record<string, any> = {
   orchestrator: Bot,
 };
 
-const NodeRenderer = ({ node }: { node: any }) => {
-  const result = node.data?.result || '';
+const NodeRenderer = ({ node, blackboard }: { node: any, blackboard: any }) => {
   const status = node.data?.status || 'idle';
+  
+  // Resolve blackboard slot based on type
+  let result = '';
+  if (node.type === 'orchestrator') {
+    const core = blackboard.core_goal;
+    return (
+      <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-6 bg-zinc-900/50 border border-white/5 rounded-2xl space-y-2">
+            <h4 className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Project Name</h4>
+            <p className="text-xl font-bold text-white">{core.projectName || 'Undefined'}</p>
+          </div>
+          <div className="p-6 bg-zinc-900/50 border border-white/5 rounded-2xl space-y-2">
+            <h4 className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Reference Theme</h4>
+            <p className="text-sm font-medium text-zinc-400">{core.reference || 'None specified'}</p>
+          </div>
+        </div>
+        <div className="p-8 bg-zinc-900/50 border border-white/5 rounded-2xl space-y-4">
+          <h4 className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Mission Briefing</h4>
+          <p className="text-zinc-300 leading-relaxed italic">"{core.description || 'Awaiting description...'}"</p>
+        </div>
+      </div>
+    );
+  }
 
-  if (status === 'idle' || !result) {
+  // Generic mapping
+  const slotMap: Record<string, string> = {
+    researcher: 'research_data',
+    designer: 'ui_specs',
+    developer: 'implementation_tasks',
+    writer: 'tech_docs'
+  };
+
+  result = blackboard[slotMap[node.type]] || '';
+
+  if (!result && status !== 'done') {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-zinc-500 gap-4 animate-in fade-in duration-500">
         <Clock size={48} className="opacity-20 translate-y-2" />
         <div className="text-center">
-          <p className="font-bold text-lg text-zinc-400">Waiting for implementation...</p>
+          <p className="font-bold text-lg text-zinc-400">Waiting for {node.type} implementation...</p>
           <p className="text-sm opacity-60">Run the simulation to generate output for this node.</p>
         </div>
       </div>
@@ -65,25 +98,6 @@ const NodeRenderer = ({ node }: { node: any }) => {
         >
           {result}
         </SyntaxHighlighter>
-      </div>
-    );
-  }
-
-  if (node.type === 'tester') {
-    const lines = result.split('\n').filter((l: string) => l.trim() !== '');
-    return (
-      <div className="space-y-4 animate-in slide-in-from-bottom-4 duration-500">
-        {lines.map((line: string, i: number) => (
-          <div 
-            key={i} 
-            className="flex items-center gap-4 p-4 bg-zinc-900/50 border border-white/5 rounded-2xl hover:border-white/10 transition-colors group"
-          >
-            <div className="w-6 h-6 rounded-full border-2 border-emerald-500/50 flex items-center justify-center text-emerald-500 bg-emerald-500/5 group-hover:scale-110 transition-transform">
-              <CheckCircle2 size={14} />
-            </div>
-            <span className="text-zinc-300 font-medium">{line.replace(/^[-*]\s*/, '')}</span>
-          </div>
-        ))}
       </div>
     );
   }
@@ -118,7 +132,18 @@ export const DevPlanView: React.FC = () => {
           {nodes.map((node) => {
             const Icon = nodeIconMap[node.type as string] || Activity;
             const isSelected = selectedNodeId === node.id;
-            const isDone = node.data?.status === 'done';
+            
+            const slotMap: Record<string, string> = {
+              orchestrator: 'core_goal',
+              researcher: 'research_data',
+              designer: 'ui_specs',
+              developer: 'implementation_tasks',
+              writer: 'tech_docs'
+            };
+            const slotValue = activeProject.blackboard[slotMap[node.type as string] || ''];
+            const isDone = node.type === 'orchestrator' 
+              ? (slotValue?.projectName && slotValue?.description)
+              : !!slotValue;
 
             return (
               <button
@@ -173,7 +198,7 @@ export const DevPlanView: React.FC = () => {
               </h2>
             </header>
 
-            <NodeRenderer node={selectedNode} />
+            <NodeRenderer node={selectedNode} blackboard={activeProject.blackboard} />
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-zinc-600 gap-6">

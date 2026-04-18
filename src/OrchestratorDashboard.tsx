@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { runDesignerAgent } from './agents/DesignerAgent';
+import { useStore } from './store/useStore';
 
 const styles = `
   .orch-dash {
@@ -265,8 +267,8 @@ const RUN_SCRIPT = [
   { t: "orch", a: "Researcher Output received. Auto-approved." },
 
   // Designer
-  { t: "orch", a: "Routing to Designer" },
-  { t: "Designer", a: "Creating wireframes and UI specs...", dur: 3500, snippet: "Mockups generated for primary auth flow.", score: 0.67 },
+  { t: "orch", a: "Routing to Designer (Live Gemini Session...)" },
+  { t: "Designer", isAsync: true, a: "Querying raw HTML/CSS from Gemini 2.5 API...",  score: 0.67 },
   { t: "orch", a: "Designer Output received. Moderately low - spanning Reviewer." },
   { t: "Reviewer", a: "Reviewing Designer output...", dur: 2000, snippet: "Design meets minimum heuristics. Approved.", score: null },
   { t: "orch", a: "Reviewer Agent -> Approved. Routing to Developer." },
@@ -302,6 +304,17 @@ const RUN_SCRIPT = [
 ];
 
 export default function OrchestratorDashboard() {
+  const activeProjectId = useStore((state) => state.activeProjectId);
+  const projects = useStore((state) => state.projects);
+  
+  const projectBriefRef = useRef("student management system");
+  useEffect(() => {
+    const activeProject = projects.find(p => p.id === activeProjectId);
+    if (activeProject && activeProject.brief) {
+      projectBriefRef.current = activeProject.brief;
+    }
+  }, [projects, activeProjectId]);
+
   const [playState, setPlayState] = useState<'idle'|'running'|'human'|'done'>('idle');
   const [speed, setSpeed] = useState<number>(1);
   const [inputText, setInputText] = useState("Build a scalable authentication system using JWT with email confirmation functionality.");
@@ -352,6 +365,7 @@ export default function OrchestratorDashboard() {
   };
 
   const engineInterval = useRef<any>(null);
+  const isApiInFlight = useRef(false);
 
   useEffect(() => {
     if (playState !== 'running') {
@@ -389,8 +403,8 @@ export default function OrchestratorDashboard() {
       }
 
       // Handle Running Agents
-      const dur = step.dur;
-      const progress = Math.min(100, Math.max(0, (activeStepClockRef.current / dur) * 100));
+      const dur = step.dur || 1000; // default 1s for async boundaries
+      const progress = step.isAsync ? (isApiInFlight.current ? 50 : 100) : Math.min(100, Math.max(0, (activeStepClockRef.current / dur) * 100));
       
       if (step.t === "orch") {
         setAg("Orchestrator", { status: 'working', task: step.a || '', prog: progress });
@@ -411,14 +425,33 @@ export default function OrchestratorDashboard() {
           status: localStatus, 
           task: step.a || '', 
           prog: progress, 
-          snip: progress > 50 ? step.snippet : 'Processing...', 
-          tok: agents[aName].tok + tokGain,
+          snip: step.isAsync ? agents[aName].snip || 'Connecting to GenAI API...' : (progress > 50 ? step.snippet : 'Processing...'), 
+          tok: agents[aName].tok + (step.isAsync ? 0 : tokGain),
           iter: step.iter || agents[aName].iter
         });
-        setTotalTokens(p => p + tokGain);
+        if (!step.isAsync) setTotalTokens(p => p + tokGain);
+        
+        // Handle actual async dispatch natively
+        if (step.isAsync && !isApiInFlight.current) {
+          isApiInFlight.current = true;
+          // Spawn external network layer
+          runDesignerAgent(projectBriefRef.current).then((result) => {
+             // Trim massive result to fit nicely in snippet UI safely
+             const resStr = result.substring(0, 140) + '...';
+             setAg("Designer", { snip: resStr });
+             
+             // Unlock state
+             activeStepClockRef.current = dur; 
+             isApiInFlight.current = false;
+          }).catch(err => {
+             setAg("Designer", { snip: "API Failed: " + err.message });
+             activeStepClockRef.current = dur;
+             isApiInFlight.current = false;
+          });
+        }
       }
 
-      if (activeStepClockRef.current >= dur) {
+      if (activeStepClockRef.current >= dur && !isApiInFlight.current) {
         // Complete Step
         activeStepClockRef.current = 0;
         setActiveStepClockMs(0);
@@ -459,6 +492,12 @@ export default function OrchestratorDashboard() {
     setPlayState('running');
   };
 
+  useEffect(() => {
+    // Auto-start on mount!
+    startSim();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // derived metrics
   const avgConf = useMemo(() => {
     const scores = Object.values(agents).map(a => a.score).filter(s => s !== null) as number[];
@@ -473,63 +512,44 @@ export default function OrchestratorDashboard() {
       
       {/* SECTION 1: TOP */}
       <div className="sect-top">
-        <div className="input-panel">
-          <textarea 
-            className="input-area"
-            value={inputText}
-            onChange={e => setInputText(e.target.value)}
-            disabled={playState !== 'idle'}
-            placeholder="Enter your project brief here..."
-          />
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <button className="dash-btn dash-btn-primary" onClick={startSim} disabled={playState !== 'idle'}>
-              Run Pipeline
-            </button>
-            <button className="dash-btn" onClick={() => setPlayState(p => p==='running' ? 'paused' : 'running')} disabled={playState==='idle' || playState==='done' || playState==='human'}>
-              {playState === 'running' ? 'Pause' : 'Resume'}
-            </button>
-            <button className="dash-btn" onClick={() => window.location.reload()} disabled={playState==='idle'}>
-              Restart
-            </button>
-            <div style={{ flex: 1 }} />
-            <select className="dash-btn" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
-              <option value={1}>Speed: 1x</option>
-              <option value={2}>Speed: 2x</option>
-              <option value={3}>Speed: 3x</option>
-            </select>
-          </div>
-        </div>
-
-        {playState !== 'idle' && (
-          <div className="orch-status-tile">
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontWeight: 600, color: 'var(--color-orchestrator)', fontSize: '1.2rem' }}>Orchestrator Agent</span>
+        <div className="orch-status-tile">
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600, color: 'var(--color-orchestrator)', fontSize: '1.2rem' }}>Orchestrator Agent</span>
+              
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <button className="dash-btn" style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }} onClick={() => setPlayState(p => p==='running' ? 'paused' : 'running')} disabled={playState==='idle' || playState==='done' || playState==='human'}>
+                  {playState === 'running' ? 'Pause' : 'Resume'}
+                </button>
+                <select className="dash-btn" style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }} value={speed} onChange={e => setSpeed(Number(e.target.value))}>
+                  <option value={1}>1x Speed</option>
+                  <option value={2}>2x Speed</option>
+                  <option value={3}>3x Speed</option>
+                </select>
                 <span className={`agent-badge ${playState==='paused' ? 'idle' : playState==='done' ? 'done' : 'working'}`}>
                   {playState === 'paused' ? 'PAUSED' : playState === 'done' ? 'COMPLETE' : 'ACTIVE'}
                 </span>
               </div>
-              <div style={{ marginTop: '0.5rem', color: 'var(--text-main)' }}>{agents.Orchestrator.task}</div>
             </div>
+            <div style={{ marginTop: '0.5rem', color: 'var(--text-main)' }}>{agents.Orchestrator.task}</div>
+          </div>
 
-            <div style={{ marginTop: 'auto' }}>
-              <div className="total-prog-bg">
-                <div className="total-prog-fill" style={{ width: `${(scriptIdx / RUN_SCRIPT.length) * 100}%` }} />
-              </div>
-              <div className="stats-row">
-                <div className="stat-block"><span className="stat-label">Elapsed Time</span><span className="stat-val">{formatTime(timeTotalMs)}</span></div>
-                <div className="stat-block"><span className="stat-label">Total Tokens</span><span className="stat-val">{totalTokens.toLocaleString()}</span></div>
-                <div className="stat-block"><span className="stat-label">Avg Confidence</span><span className="stat-val">{avgConf}</span></div>
-                <div className="stat-block"><span className="stat-label">Est. Cost</span><span className="stat-val">${(totalTokens * 0.000003).toFixed(4)}</span></div>
-              </div>
+          <div style={{ marginTop: 'auto' }}>
+            <div className="total-prog-bg">
+              <div className="total-prog-fill" style={{ width: `${(scriptIdx / RUN_SCRIPT.length) * 100}%` }} />
+            </div>
+            <div className="stats-row">
+              <div className="stat-block"><span className="stat-label">Elapsed Time</span><span className="stat-val">{formatTime(timeTotalMs)}</span></div>
+              <div className="stat-block"><span className="stat-label">Total Tokens</span><span className="stat-val">{totalTokens.toLocaleString()}</span></div>
+              <div className="stat-block"><span className="stat-label">Avg Confidence</span><span className="stat-val">{avgConf}</span></div>
+              <div className="stat-block"><span className="stat-label">Est. Cost</span><span className="stat-val">${(totalTokens * 0.000003).toFixed(4)}</span></div>
             </div>
           </div>
-        )}
+        </div>
       </div>
 
-      {playState !== 'idle' && (
-        <>
-          {/* HUMAN REVIEW PANEL */}
+      <>
+        {/* HUMAN REVIEW PANEL */}
           {humanPanel && (
             <div className="human-panel">
               <div style={{ color: 'var(--score-low)', fontWeight: 'bold', fontSize: '1.2rem', marginBottom: '0.5rem' }}>⚠️ Human Review Required</div>
@@ -626,8 +646,7 @@ export default function OrchestratorDashboard() {
               ))}
             </div>
           </div>
-        </    >
-      )}
+        </>
     </div>
   );
 }
