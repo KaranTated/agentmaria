@@ -167,7 +167,6 @@ const FlowInner = () => {
         <div 
           id="dustbin-zone"
           onDragOver={onDragOver}
-          onDrop={onDrop}
           className="absolute bottom-10 right-10 z-[50] w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-full flex items-center justify-center text-red-500 hover:bg-red-500/20 hover:scale-110 transition-all shadow-2xl backdrop-blur-md"
           title="Drag node here to delete"
         >
