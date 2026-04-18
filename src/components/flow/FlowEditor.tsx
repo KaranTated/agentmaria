@@ -233,7 +233,7 @@ const FlowInner = () => {
               fitView
               className="bg-black"
             >
-              <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#333" />
+              <Background variant={BackgroundVariant.Dots} gap={50} size={1.5} color="#333" />
               <Controls position="bottom-left" className="!bg-zinc-900 !border-white/10 !shadow-2xl" style={{ marginBottom: '80px' }} />
               <MiniMap 
                 position="bottom-left"
