@@ -20,9 +20,17 @@
 
 @layer base {
   body {
-    @apply bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-zinc-900 via-bg-primary to-bg-primary text-text-primary antialiased selection:bg-brand/30 selection:text-brand;
+    @apply bg-black text-text-primary antialiased selection:bg-brand/30 selection:text-brand;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
+}
+
+.tab-active {
+  @apply text-white border-b-2 border-brand font-bold;
+}
+
+.tab-inactive {
+  @apply text-text-tertiary hover:text-text-secondary transition-colors;
 }
 
 /* Custom styles for React Flow in Dark Mode */
