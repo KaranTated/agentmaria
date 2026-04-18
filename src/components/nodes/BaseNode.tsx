@@ -58,6 +58,7 @@ export const BaseNode: React.FC<BaseNodeProps> = ({
       selected && "ring-2 ring-brand border-brand/50 scale-105 z-50",
       status === 'processing' && "animate-pulse border-brand",
       status === 'done' && "border-emerald-500/50",
+      status === 'error' && "border-red-500 ring-2 ring-red-500/50 bg-red-500/5",
       className
     )}>
       {/* Input Handle */}
@@ -70,7 +71,9 @@ export const BaseNode: React.FC<BaseNodeProps> = ({
       {/* Main Content (Pill Style) */}
       <div className={cn(
         "p-1 rounded-full",
-        status === 'done' ? "bg-emerald-500/10 text-emerald-500" : "bg-brand/10 text-brand"
+        status === 'done' ? "bg-emerald-500/10 text-emerald-500" : 
+        status === 'error' ? "bg-red-500/10 text-red-500" :
+        "bg-brand/10 text-brand"
       )}>
         <Icon size={14} />
       </div>
