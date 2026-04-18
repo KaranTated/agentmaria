@@ -12,7 +12,12 @@ import '@xyflow/react/dist/style.css';
 
 import { useStore } from '../../store/useStore';
 import { FlowToolbar } from './FlowToolbar';
-import { FlowSidebar } from './FlowSidebar';
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 // Import Custom Nodes
 import { PlannerNode } from '../nodes/PlannerNode';
