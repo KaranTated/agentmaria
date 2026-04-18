@@ -7,6 +7,7 @@ import {
   BackgroundVariant,
   ReactFlowProvider,
   useReactFlow,
+  type Node
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -26,6 +27,7 @@ import { DeveloperNode } from '../nodes/DeveloperNode';
 import { TesterNode } from '../nodes/TesterNode';
 import { TechnicalWriterNode } from '../nodes/TechnicalWriterNode';
 import { OrchestratorNode } from '../nodes/OrchestratorNode';
+import { DevPlanView } from './DevPlanView';
 
 import { 
   Plus, 
@@ -61,11 +63,12 @@ const FlowInner = () => {
   const updateNodeData = useStore((state) => state.updateNodeData);
   const addNode = useStore((state) => state.addNode);
   const deleteNode = useStore((state) => state.deleteNode);
+  const setSelectedNodeId = useStore((state) => state.setSelectedNodeId);
+  const setActiveProject = useStore((state) => state.setActiveProject);
 
   const [isSimulating, setIsSimulating] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [activeTab, setActiveTab] = useState<'workflow' | 'devplan'>('workflow');
-  const setActiveProject = useStore((state) => state.setActiveProject);
   
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow();
@@ -93,6 +96,14 @@ const FlowInner = () => {
       }
     },
     [deleteNode]
+  );
+
+  const onNodeDoubleClick = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      setSelectedNodeId(node.id);
+      setActiveTab('devplan');
+    },
+    [setSelectedNodeId]
   );
 
   // Topological sort implementation for simulation
@@ -221,6 +232,7 @@ const FlowInner = () => {
               onConnect={onConnect}
               nodeTypes={nodeTypes}
               onNodeDragStop={onNodeDragStop}
+              onNodeDoubleClick={onNodeDoubleClick}
               onDragOver={onDragOver}
               autoPanOnNodeDrag={false}
               fitView
@@ -261,67 +273,7 @@ const FlowInner = () => {
             </div>
           </>
         ) : (
-          <div className="p-16 max-w-5xl mx-auto h-full overflow-y-auto animate-in fade-in slide-in-from-bottom-8 duration-700 bg-black">
-            <div className="space-y-12">
-              <div className="pb-8 border-b border-white/10">
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="px-3 py-1 bg-white/5 border border-white/10 text-zinc-400 text-[10px] font-bold uppercase tracking-widest rounded-full">Automated Generation</span>
-                </div>
-                <h1 className="text-5xl font-black tracking-tighter text-white mb-4">Development Strategy</h1>
-                <p className="text-xl text-zinc-500 leading-relaxed font-medium">{activeProject.brief}</p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-8">
-                <div className="p-8 bg-zinc-900/30 border border-white/5 rounded-[2rem] flex flex-col gap-6 hover:border-white/10 transition-colors">
-                  <div className="p-3 w-fit bg-emerald-500/10 text-emerald-500 rounded-2xl">
-                    <Activity size={32} />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold text-white mb-2">Agent Roster</h3>
-                    <p className="text-sm text-zinc-500 mb-6">Current task distribution across {activeProject.nodes.length} nodes.</p>
-                    <div className="space-y-2">
-                      {activeProject.nodes.map(node => (
-                        <div key={node.id} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5 text-[11px] font-bold">
-                          <span className="capitalize text-zinc-300 tracking-wide">{node.type}</span>
-                          <span className="text-zinc-600 font-mono">NODE-{node.id.slice(0, 4)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-8 bg-zinc-900/30 border border-white/5 rounded-[2rem] flex flex-col gap-6 hover:border-white/10 transition-colors">
-                  <div className="p-3 w-fit bg-blue-500/10 text-blue-500 rounded-2xl">
-                    <FileText size={32} />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold text-white mb-2">System Integrity</h3>
-                    <p className="text-sm text-zinc-500 mb-8">Verification of network topology and connectivity states.</p>
-                    <div className="p-6 bg-white/5 rounded-2xl border border-white/5">
-                      <div className="flex items-end justify-between mb-2">
-                        <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Topology Score</span>
-                        <span className="text-2xl font-black text-white">94%</span>
-                      </div>
-                      <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-                        <div className="w-[94%] h-full bg-blue-500" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-12 bg-white/5 border border-white/10 rounded-[3rem] relative overflow-hidden group">
-                <div className="absolute -top-12 -right-12 p-12 opacity-5 scale-150 rotate-12 group-hover:scale-125 group-hover:rotate-0 transition-all duration-1000">
-                  <LayoutGrid size={300} />
-                </div>
-                <h2 className="text-3xl font-black text-white mb-6 tracking-tight">Executive Summary</h2>
-                <div className="space-y-6 text-lg text-zinc-400 leading-relaxed font-medium relative z-10 max-w-2xl">
-                  <p>The defined workflow captures a robust lifecycle for <span className="text-white">{activeProject.name}</span>. By utilizing a modular node architecture, each agent acts as a specialized filter, refining the initial project brief into production-ready assets.</p>
-                  <p>Our analysis suggests that the current integration of the <span className="text-white">Orchestrator</span> allows for seamless high-level oversight across Research and Development phases.</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <DevPlanView />
         )}
       </div>
     </div>

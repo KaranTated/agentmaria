@@ -22,13 +22,15 @@ export interface Project {
 
 interface AppState {
   projects: Project[];
-  activeProjectId: string | null;
-  
-  // Actions
-  addProject: (name: string, brief: string) => void;
-  deleteProject: (id: string) => void;
-  setActiveProject: (id: string | null) => void;
-  deleteNode: (nodeId: string) => void;
+   activeProjectId: string | null;
+   selectedNodeId: string | null;
+   
+   // Actions
+   addProject: (name: string, brief: string) => void;
+   deleteProject: (id: string) => void;
+   setActiveProject: (id: string | null) => void;
+   setSelectedNodeId: (id: string | null) => void;
+   deleteNode: (nodeId: string) => void;
   
   // Flow Actions for current active project
   onNodesChange: (changes: NodeChange[]) => void;
@@ -44,6 +46,7 @@ export const useStore = create<AppState>()(
     (set, get) => ({
       projects: [],
       activeProjectId: null,
+      selectedNodeId: null,
 
       addProject: (name, brief) => {
         const id = crypto.randomUUID();
@@ -80,6 +83,9 @@ export const useStore = create<AppState>()(
       setActiveProject: (id) => {
         set({ activeProjectId: id });
       },
+      setSelectedNodeId: (id) => {
+        set({ selectedNodeId: id });
+      },
 
       deleteNode: (nodeId) => {
         const { activeProjectId, projects } = get();
@@ -95,6 +101,7 @@ export const useStore = create<AppState>()(
                 }
               : p
           ),
+          selectedNodeId: get().selectedNodeId === nodeId ? null : get().selectedNodeId,
         });
       },
 
