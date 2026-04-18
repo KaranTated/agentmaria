@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { type LucideIcon, Plus, ClipboardList, Search, Palette, Code2, CheckSquare, FileText } from 'lucide-react';
+import { type LucideIcon, Plus, ClipboardList, Search, Palette, Code2, CheckSquare, FileText, Bot } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useStore } from '../../store/useStore';
