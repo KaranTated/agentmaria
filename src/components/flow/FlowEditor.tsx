@@ -26,6 +26,7 @@ import { DesignerNode } from '../nodes/DesignerNode';
 import { DeveloperNode } from '../nodes/DeveloperNode';
 import { TesterNode } from '../nodes/TesterNode';
 import { TechnicalWriterNode } from '../nodes/TechnicalWriterNode';
+import { OrchestratorNode } from '../nodes/OrchestratorNode';
 
 import { 
   Plus, 
@@ -40,6 +41,7 @@ const nodeTypes = {
   developer: DeveloperNode,
   tester: TesterNode,
   writer: TechnicalWriterNode,
+  orchestrator: OrchestratorNode,
 };
 
 const FlowInner = () => {
@@ -147,6 +149,7 @@ const FlowInner = () => {
                 { type: 'developer', name: 'Developer' },
                 { type: 'tester', name: 'Tester' },
                 { type: 'writer', name: 'Writer' },
+                { type: 'orchestrator', name: 'Orchestrator' },
               ].map((node) => (
                 <button
                   key={node.type}
@@ -182,6 +185,7 @@ const FlowInner = () => {
           nodeTypes={nodeTypes}
           onNodeDragStop={onNodeDragStop}
           onDragOver={onDragOver}
+          autoPanOnNodeDrag={false}
           fitView
           className="bg-bg-primary"
         >

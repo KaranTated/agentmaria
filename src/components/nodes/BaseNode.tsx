@@ -16,6 +16,7 @@ const nodeSelection = [
   { type: 'developer', name: 'Developer', icon: Code2, color: 'text-blue-500' },
   { type: 'tester', name: 'Tester', icon: CheckSquare, color: 'text-orange-500' },
   { type: 'writer', name: 'Writer', icon: FileText, color: 'text-pink-500' },
+  { type: 'orchestrator', name: 'Orchestrator', icon: Bot, color: 'text-indigo-400' },
 ];
 
 interface BaseNodeProps {
